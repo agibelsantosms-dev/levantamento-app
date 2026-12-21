@@ -499,6 +499,12 @@ html, body { height: 100%; }
       <button class="tab-btn" data-tab="financeiro">Financeiro</button>
     </div>
 
+	  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+  <button class="btn small secondary" type="button" onclick="voltarSelecao()">⇄ Trocar Atividade</button>
+  <button class="btn small secondary" type="button" onclick="abrirModalClientes()">👤 Clientes</button>
+  <button class="btn small secondary" type="button" onclick="conectarGoogleSheets()">☁️ Conectar Carnê Leão</button>
+</div>
+
     <!-- ABA SERVIÇOS -->
     <div class="tab-panel active" id="tab-servicos">
       <div class="subtabs">
@@ -775,10 +781,11 @@ let activeSubtab = 'aberto';
 
 function renderServicos() {
   const list = document.getElementById('list');
-  const total = servicos.reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
+  const doSetor = servicos.filter(s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura'));
+  const total = doSetor.reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
   document.getElementById('totalOwed').textContent = fmt(total);
 
-  const filtrados = servicos.filter(s => {
+  const filtrados = doSetor.filter(s => {
     const quitado = (Number(s.valor) - totalPago(s)) <= 0.004;
     return activeSubtab === 'quitado' ? quitado : !quitado;
   });
@@ -854,6 +861,7 @@ function renderServicos() {
 }
 
 function renderFinanceiro() {
+  const doSetor = servicos.filter(s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura'));
   const year = new Date().getFullYear();
   document.getElementById('finYear').textContent = year;
 
@@ -1180,8 +1188,17 @@ document.getElementById('savePayment').onclick = async () => {
 
   // Registra o novo pagamento
   s.pagamentos.push({ id: genId(), valor, data, obs });
-
   await saveData();
+
+	const clienteObj = getClientes().find(c => c.id === s.clienteId || c.nome === s.cliente);
+  registrarPagamentoNoCarneLeao({
+    pagador: s.cliente,
+    cpf: clienteObj ? clienteObj.cpf : '000.000.000-00',
+    descricao: s.descricao || 'Serviço contratado',
+    tipoPag: obs || 'Pix',
+    valor: valor,
+    dataISO: data
+  }).catch(err => console.error('Erro Carnê Leão:', err));
 
   overlayPayment.classList.remove('open');
   render();
@@ -2098,15 +2115,7 @@ function salvarCliente() {
   document.getElementById('cliente-contato').value = '';
 
   renderizarListaClientes();
-  carregarSelectClientes();
-document.getElementById('servico-cliente-id')?.addEventListener('change', (e) => {
-  const c = getClientes().find(x => x.id === e.target.value);
-  const inpWhats = document.getElementById('inpWhatsapp');
-  if (c && inpWhats && !inpWhats.value.trim()) {
-    inpWhats.value = c.contato || '';
-  }
-});
-	
+  carregarSelectClientes();	
 }
 
 function renderizarListaClientes() {
@@ -2143,6 +2152,14 @@ function carregarSelectClientes() {
   select.innerHTML = '<option value="">-- Selecione um cliente --</option>' +
     clientes.map(c => `<option value="${c.id}">${c.nome} (${c.cpf})</option>`).join('');
 }
+
+	document.getElementById('servico-cliente-id')?.addEventListener('change', (e) => {
+  const c = getClientes().find(x => x.id === e.target.value);
+  const inpWhats = document.getElementById('inpWhatsapp');
+  if (c && inpWhats && !inpWhats.value.trim()) {
+    inpWhats.value = c.contato || '';
+  }
+});
 
 const CLIENT_ID = '298689728813-n1pa123cvd9gub3ui63trnom57hm5amg.apps.googleusercontent.com';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets';
