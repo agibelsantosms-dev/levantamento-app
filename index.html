@@ -440,7 +440,7 @@ html, body { height: 100%; }
     </button>
   </div>
 </div>
-
+	<div id="app-principal" style="display:none;">
   <div class="wrap">
     <header>
       <div class="brand-block">
@@ -704,6 +704,7 @@ html, body { height: 100%; }
 
   <button class="fab" id="fabNewService" title="Novo serviço">+</button>
   <button class="fab" id="fabNewCroqui" title="Novo croqui" style="display:none;">+</button>
+		</div> <!-- fecha #app-principal -->
 
   <div class="toast" id="toast"></div>
 
@@ -2027,7 +2028,7 @@ document.getElementById('btnCroquiMapaLocal').onclick = centralizarCroquiMapa;
 function abrirAtividade(tipo) {
   atividadeAtual = tipo;
   document.getElementById('tela-selecao').style.display = 'none';
-  document.getElementById('app-principal').style.display = 'none'; // block envolva o conteúdo atual em uma <div id="app-principal" style="display:none;">
+  document.getElementById('app-principal').style.display = 'block'; //  envolva o conteúdo atual em uma <div id="app-principal" style="display:none;">
 
   const headerTitulo = document.getElementById('header-titulo');
   const headerIcone = document.getElementById('header-icone');
