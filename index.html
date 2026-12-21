@@ -947,8 +947,9 @@ function openNewServiceModal() {
   document.getElementById('serviceModalTitle').textContent = 'Novo serviço';
   document.getElementById('serviceModalSub').textContent = 'Registre o cliente e o valor combinado';
   document.getElementById('fieldEntrada').style.display = 'block';
-  document.getElementById('inpCliente').value = '';
-	document.getElementById('inpEnviarWhatsapp').checked = false;
+  carregarSelectClientes();
+  document.getElementById('servico-cliente-id').value = '';
+  document.getElementById('inpEnviarWhatsapp').checked = false;
   document.getElementById('inpWhatsapp').value = '';
   document.getElementById('inpDescricao').value = '';
   document.getElementById('inpValor').value = '';
@@ -966,8 +967,15 @@ function openEditServiceModal(id) {
   document.getElementById('serviceModalTitle').textContent = 'Editar serviço';
   document.getElementById('serviceModalSub').textContent = 'A entrada não é editável aqui — use "+ Pagamento" para lançar novos valores';
   document.getElementById('fieldEntrada').style.display = 'none';
-  document.getElementById('inpCliente').value = s.cliente;
-	document.getElementById('inpEnviarWhatsapp').checked = !!s.enviarWhatsapp;
+  carregarSelectClientes();
+  const selectCliente = document.getElementById('servico-cliente-id');
+  if (s.clienteId) {
+    selectCliente.value = s.clienteId;
+  } else {
+    const porNome = getClientes().find(c => c.nome === s.cliente);
+    selectCliente.value = porNome ? porNome.id : '';
+  }
+  document.getElementById('inpEnviarWhatsapp').checked = !!s.enviarWhatsapp;
   document.getElementById('inpWhatsapp').value = s.whatsapp || '';
   document.getElementById('inpDescricao').value = s.descricao || '';
   document.getElementById('inpValor').value = s.valor;
@@ -976,7 +984,7 @@ function openEditServiceModal(id) {
   populateCroquiSelect(s.croquiId || '');
   overlayService.classList.add('open');
 }
-
+	
 document.getElementById('fabNewService').onclick = openNewServiceModal;
 document.getElementById('fabNewService').style.left = '50%';
 document.getElementById('fabNewService').style.right = 'auto';
@@ -1002,25 +1010,26 @@ function normalizarTelefoneWhatsApp(numero) {
 }
 	
 document.getElementById('saveService').onclick = async () => {
-  const cliente = document.getElementById('inpCliente').value.trim();
+  const clienteId = document.getElementById('servico-cliente-id').value;
+  const clienteObj = getClientes().find(c => c.id === clienteId);
+  const cliente = clienteObj ? clienteObj.nome : '';
   const descricao = document.getElementById('inpDescricao').value.trim();
   const valor = parseFloat(document.getElementById('inpValor').value);
   const observacao = document.getElementById('inpServicoObs').value.trim();
   const croquiId = document.getElementById('inpServicoCroqui').value;
 
-	const enviarWhatsapp = document.getElementById('inpEnviarWhatsapp').checked;
+  const enviarWhatsapp = document.getElementById('inpEnviarWhatsapp').checked;
   let whatsapp = document.getElementById('inpWhatsapp').value.trim();
 
   if (enviarWhatsapp) {
     whatsapp = normalizarTelefoneWhatsApp(whatsapp);
-
     if (whatsapp.length !== 12 && whatsapp.length !== 13) {
       showToast('Informe um número de WhatsApp válido com DDD.');
       return;
     }
   }
 
-  if (!cliente) { showToast('Informe o nome do cliente.'); return; }
+  if (!cliente) { showToast('Selecione um cliente.'); return; }
   if (!valor || valor <= 0) { showToast('Informe um valor total válido.'); return; }
 
   if (editingServiceId) {
@@ -1028,11 +1037,12 @@ document.getElementById('saveService').onclick = async () => {
     const pago = totalPago(s);
     if (valor < pago) { showToast('O valor total não pode ser menor que o já pago (' + fmt(pago) + ').'); return; }
     const oldCroquiId = s.croquiId;
+    s.clienteId = clienteId;
     s.cliente = cliente;
     s.descricao = descricao;
     s.valor = valor;
     s.observacao = observacao;
-	  s.enviarWhatsapp = enviarWhatsapp;
+    s.enviarWhatsapp = enviarWhatsapp;
     s.whatsapp = whatsapp;
     s.croquiId = croquiId || null;
     if (oldCroquiId && oldCroquiId !== s.croquiId) {
@@ -1049,9 +1059,10 @@ document.getElementById('saveService').onclick = async () => {
   }
 
   const entrada = parseFloat(document.getElementById('inpEntrada').value);
-    const novo = {
+  const novo = {
     id: genId(),
-    cliente, descricao, valor, observacao,
+    atividade: atividadeAtual || 'agrimensura',
+    clienteId, cliente, descricao, valor, observacao,
     enviarWhatsapp, whatsapp,
     croquiId: croquiId || null,
     data: new Date().toISOString().slice(0,10),
@@ -1065,30 +1076,27 @@ document.getElementById('saveService').onclick = async () => {
   let mensagemWhatsapp = '';
 
   if (enviarWhatsapp) {
-	const valorEntrada = (entrada && entrada > 0) ? entrada : 0;
+    const valorEntrada = (entrada && entrada > 0) ? entrada : 0;
     const restante = Math.max(0, valor - valorEntrada);
     const diaAtual = new Date().toLocaleDateString('pt-BR');
-	const quitado = Number(entrada) >= Number(valor) - 0.004;
+    const quitado = Number(entrada) >= Number(valor) - 0.004;
 
     mensagemWhatsapp =
-	  `Cliente:\n` +
+      `Cliente:\n` +
       `> *${cliente}*\n\n` +
-		
-		`Serviço: \n` +
-	  `> *${descricao || 'Serviço contratado'}*\n\n` +
-		
+      `Serviço: \n` +
+      `> *${descricao || 'Serviço contratado'}*\n\n` +
       `• Valor Contratado: *${fmt(valor)}*\n` +
       (valorEntrada > 0
         ? `1. Valor de Entrada: *${fmt(valorEntrada)}*, pago em *${diaAtual}*\n`
         : '') +
-		(quitado
-	    ? `\n*SERVIÇO QUITADO*\n` +
-	      `Agradeço pela confiança e preferência.\n\n`
-	    : `• Valor Restante: *${fmt(restante)}*\n\n`) +
+      (quitado
+        ? `\n*SERVIÇO QUITADO*\n` +
+          `Agradeço pela confiança e preferência.\n\n`
+        : `• Valor Restante: *${fmt(restante)}*\n\n`) +
       `Técnico Geomensor\n`+
-	  `> *Agibel Santos*`;
+      `> *Agibel Santos*`;
 
-    // Abre a janela antes do salvamento para evitar bloqueio de pop-up
     janelaWhatsapp = window.open('about:blank', '_blank');
   }
 
@@ -1103,7 +1111,6 @@ document.getElementById('saveService').onclick = async () => {
       janelaWhatsapp.location.href =
         'https://wa.me/' + whatsapp +
         '?text=' + encodeURIComponent(mensagemWhatsapp);
-
       showToast('Serviço cadastrado. WhatsApp aberto.');
     } else {
       showToast('Serviço cadastrado, mas o navegador bloqueou a abertura do WhatsApp. Permita pop-ups.');
@@ -1111,7 +1118,6 @@ document.getElementById('saveService').onclick = async () => {
   } else {
     showToast('Serviço cadastrado.');
   }
-	
 };
 
 // --- Novo pagamento ---
@@ -2028,21 +2034,22 @@ document.getElementById('btnCroquiMapaLocal').onclick = centralizarCroquiMapa;
 function abrirAtividade(tipo) {
   atividadeAtual = tipo;
   document.getElementById('tela-selecao').style.display = 'none';
-  document.getElementById('app-principal').style.display = 'block'; //  envolva o conteúdo atual em uma <div id="app-principal" style="display:none;">
+  document.getElementById('app-principal').style.display = 'block';
 
-  const headerTitulo = document.getElementById('header-titulo');
-  const headerIcone = document.getElementById('header-icone');
-
-  if (tipo === 'agrimensura') {
-    headerIcone.textContent = '📐';
-    headerTitulo.textContent = 'Agibel Santos — Técnico Geomensor';
-  } else {
-    headerIcone.textContent = '💻';
-    headerTitulo.textContent = 'Agibel Santos — Analista de Sistemas';
+  const brandRole = document.querySelector('.brand-role');
+  if (brandRole) {
+    brandRole.textContent = tipo === 'agrimensura'
+      ? 'TÉCNICO GEOMENSOR'
+      : 'ANALISTA DE SISTEMAS';
   }
 
+  // Atualiza visibilidade do FAB conforme a aba ativa
+  const abaAtiva = document.querySelector('.tab-btn.active')?.dataset.tab;
+  document.getElementById('fabNewService').style.display = abaAtiva === 'servicos' ? 'flex' : 'none';
+  document.getElementById('fabNewCroqui').style.display = abaAtiva === 'croqui' ? 'flex' : 'none';
+
   carregarSelectClientes();
-  renderizarServicos(); // filtra pela variável atividadeAtual
+  render();
 }
 
 function voltarSelecao() {
@@ -2092,6 +2099,14 @@ function salvarCliente() {
 
   renderizarListaClientes();
   carregarSelectClientes();
+document.getElementById('servico-cliente-id')?.addEventListener('change', (e) => {
+  const c = getClientes().find(x => x.id === e.target.value);
+  const inpWhats = document.getElementById('inpWhatsapp');
+  if (c && inpWhats && !inpWhats.value.trim()) {
+    inpWhats.value = c.contato || '';
+  }
+});
+	
 }
 
 function renderizarListaClientes() {
