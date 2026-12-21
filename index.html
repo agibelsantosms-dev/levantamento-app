@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Levantamento">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root {
     --bg: #17171A;
@@ -422,6 +423,24 @@ html, body { height: 100%; }
   <div class="bg-photo"></div>
   <div class="bg-veil"></div>
 
+	<!-- TELA DE SELEÇÃO DE ATIVIDADE -->
+<div id="tela-selecao" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:90vh; padding:20px; text-align:center;">
+  <h2 style="margin-bottom:8px;">Selecione a Atividade</h2>
+  <p style="color:#666; margin-bottom:24px;">Escolha o painel que deseja acessar</p>
+
+  <div style="display:flex; gap:16px; flex-wrap:wrap; justify-content:center; width:100%; max-width:500px;">
+    <button onclick="abrirAtividade('agrimensura')" style="flex:1; min-width:180px; padding:28px 20px; border-radius:14px; border:2px solid #2e7d32; background:#fff; cursor:pointer; font-size:16px; font-weight:bold; color:#2e7d32; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <div style="font-size:40px; margin-bottom:8px;">📐</div>
+      Agrimensura
+    </button>
+
+    <button onclick="abrirAtividade('analista')" style="flex:1; min-width:180px; padding:28px 20px; border-radius:14px; border:2px solid #1565c0; background:#fff; cursor:pointer; font-size:16px; font-weight:bold; color:#1565c0; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <div style="font-size:40px; margin-bottom:8px;">💻</div>
+      Analista de Sistemas
+    </button>
+  </div>
+</div>
+
   <div class="wrap">
     <header>
       <div class="brand-block">
@@ -450,6 +469,29 @@ html, body { height: 100%; }
         <div class="value" id="totalOwed">R$ 0,00</div>
       </div>
     </header>
+
+	  <!-- MODAL / TELA DE CADASTRO DE CLIENTES -->
+<div id="modal-clientes" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#fff; border-radius:12px; padding:20px; width:100%; max-width:460px; max-height:90vh; overflow-y:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="margin:0;">Cadastro de Clientes</h3>
+      <button onclick="fecharModalClientes()" style="border:none; background:none; font-size:20px; cursor:pointer;">✖</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+      <input type="hidden" id="cliente-id">
+      <input type="text" id="cliente-nome" placeholder="Nome completo *" style="padding:10px; border:1px solid #ccc; border-radius:6px;">
+      <input type="text" id="cliente-cpf" placeholder="CPF / CNPJ (opcional)" style="padding:10px; border:1px solid #ccc; border-radius:6px;">
+      <input type="text" id="cliente-contato" placeholder="Contato / WhatsApp *" style="padding:10px; border:1px solid #ccc; border-radius:6px;">
+      <button onclick="salvarCliente()" style="padding:10px; background:#2e7d32; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">
+        Salvar Cliente
+      </button>
+    </div>
+
+    <hr>
+    <div id="lista-clientes" style="display:flex; flex-direction:column; gap:8px; margin-top:12px;"></div>
+  </div>
+</div>
 
     <div class="tabs">
       <button class="tab-btn active" data-tab="servicos">Serviços</button>
@@ -569,7 +611,9 @@ html, body { height: 100%; }
       <div class="sub" id="serviceModalSub">Registre o cliente e o valor combinado</div>
       <div class="field">
         <label>Cliente</label>
-        <input type="text" id="inpCliente" placeholder="Nome do cliente">
+        <select id="servico-cliente-id" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px;">
+		  <option value="">-- Selecione um cliente --</option>
+		</select>
       </div>
 
       <div class="field">
