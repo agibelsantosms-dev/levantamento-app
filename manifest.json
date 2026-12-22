@@ -4,8 +4,8 @@
   "description": "Controle de pagamentos de serviços de topografia",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#17171A",
-  "theme_color": "#F2891D",
+  "theme_color": "#17171A",
+"background_color": "#17171A",
   "orientation": "portrait",
   "icons": [
     {
