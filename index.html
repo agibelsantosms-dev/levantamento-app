@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Agibel Santos — Técnico Geomensor</title>
 <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#F2891D">
+<meta name="theme-color" content="#17171A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Levantamento">
@@ -2202,16 +2202,29 @@ function voltarSelecao() {
 function abrirFinanceiroGeral() {
   document.getElementById('tela-selecao').style.display = 'none';
   document.getElementById('app-principal').style.display = 'none';
-  document.getElementById('tela-financeiro-geral').style.display = 'block';
-  renderFinanceiroGeral();
+  const tela = document.getElementById('tela-financeiro-geral');
+  tela.style.display = 'block';
+  atualizarThemeColor('#17171A');
+  try {
+    renderFinanceiroGeral();
+  } catch (e) {
+    console.error('Erro no Financeiro Geral:', e);
+    document.getElementById('finGeralList').innerHTML =
+      '<div class="empty"><div class="eyebrow">Erro ao calcular</div>' + escapeHtml(e.message) + '</div>';
+  }
 }
 
 function fecharFinanceiroGeral() {
   document.getElementById('tela-financeiro-geral').style.display = 'none';
   document.getElementById('tela-selecao').style.display = 'flex';
+  atualizarThemeColor('#F2891D');
 }
 
 function renderFinanceiroGeral() {
+function totalPago(s) {
+  return (s.pagamentos || []).reduce((acc, p) => acc + Number(p.valor || 0), 0);
+}
+	
   const year = new Date().getFullYear();
   document.getElementById('finGeralYear').textContent = year;
 
