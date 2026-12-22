@@ -493,7 +493,7 @@ html, body { height: 100%; }
       <div class="value" id="finGeralAgri" style="color:#7FB88F; font-size:22px;">R$ 0,00</div>
     </div>
     <div class="fin-card">
-      <div class="label">Analista de Sistemas — A Receber</div>
+      <div class="label">Analista de Sistemas — Recebido</div>
       <div class="value" id="finGeralSis" style="color:#1E88E5; font-size:22px;">R$ 0,00</div>
     </div>
   </div>
@@ -557,6 +557,7 @@ html, body { height: 100%; }
 
     <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
       <input type="hidden" id="cliente-id">
+	  <input type="text" id="cliente-cartorio" placeholder="Cartório (Ex: Cartório Monte Santo)" style="padding:10px; border:1px solid #ccc; border-radius:6px; display:none;">
       <input type="text" id="cliente-nome" placeholder="Nome completo *" style="padding:10px; border:1px solid #ccc; border-radius:6px;">
       <input type="text" id="cliente-cpf" placeholder="CPF / CNPJ (opcional)" style="padding:10px; border:1px solid #ccc; border-radius:6px;">
       <input type="text" id="cliente-contato" placeholder="Contato / WhatsApp *" style="padding:10px; border:1px solid #ccc; border-radius:6px;">
@@ -1095,9 +1096,63 @@ const subtabsEl = document.querySelector('.subtabs');
 }
 
 function renderFinanceiro() {
-  const year = new Date().getFullYear();
+  const hoje = new Date();
+  const year = hoje.getFullYear();
+  const mesAtual = hoje.getMonth(); // 0..11
   document.getElementById('finYear').textContent = year;
 
+  if (atividadeAtual === 'analista') {
+    const recebimentos = servicos.filter(s => s.atividade === 'analista');
+    const faturadoAno = recebimentos
+      .filter(s => s.data && new Date(s.data + 'T00:00:00').getFullYear() === year)
+      .reduce((acc, s) => acc + totalPago(s), 0);
+
+    const recebidosMes = recebimentos.filter(s => {
+      if (!s.data) return false;
+      const d = new Date(s.data + 'T00:00:00');
+      return d.getFullYear() === year && d.getMonth() === mesAtual;
+    });
+
+    const totalRecebidoMes = recebidosMes.reduce((acc, s) => acc + totalPago(s), 0);
+
+    document.getElementById('finFaturadoAno').textContent = fmt(faturadoAno);
+    document.getElementById('finReceber').textContent = fmt(totalRecebidoMes);
+
+    // Pega todos os clientes/cartórios cadastrados em Analista de Sistemas
+    const clientesSis = getClientes().filter(c => c.atividade === 'analista');
+    const pagaramIds = new Set(recebidosMes.map(r => r.clienteId).filter(Boolean));
+    const pagaramNomes = new Set(recebidosMes.map(r => (r.cliente || '').trim().toLowerCase()));
+
+    const pendentesMes = clientesSis.filter(c => {
+      const pagouPorId = pagaramIds.has(c.id);
+      const pagouPorNome = pagaramNomes.has((c.nome || '').trim().toLowerCase());
+      return !pagouPorId && !pagouPorNome;
+    });
+
+    const finList = document.getElementById('finList');
+    if (clientesSis.length === 0) {
+      finList.innerHTML = `<div class="empty"><div class="eyebrow">Sem clientes</div>Cadastre os cartórios em "👤 Clientes" para acompanhar quem pagou no mês.</div>`;
+      return;
+    }
+
+    if (pendentesMes.length === 0) {
+      finList.innerHTML = `<div class="empty"><div class="eyebrow">Tudo em dia</div>Todos os cartórios já pagaram neste mês.</div>`;
+      return;
+    }
+
+    finList.innerHTML = pendentesMes.map(c => `
+      <div class="fin-row">
+        <div>
+          <div class="name">${escapeHtml(c.cartorio || c.nome)}</div>
+          <div class="desc">${c.cartorio ? 'Oficial: ' + escapeHtml(c.nome) + ' · ' : ''}Pendente no mês atual</div>
+        </div>
+        <div class="amt" style="color:var(--orange);">Em aberto</div>
+      </div>
+    `).join('');
+    return;
+  }
+
+  // Lógica original de Agrimensura
   const doSetor = servicos.filter(
     s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura')
   );
@@ -2387,14 +2442,14 @@ function totalPago(s) {
     .filter(s => (s.atividade || 'agrimensura') === 'agrimensura')
     .reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
 
-  const receberSis = servicos
+  const recebidoSis = servicos
     .filter(s => s.atividade === 'analista')
-    .reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
+    .reduce((acc, s) => acc + totalPago(s), 0);
 
   document.getElementById('finGeralFaturado').textContent = fmt(faturadoAno);
-  document.getElementById('finGeralReceber').textContent = fmt(receberAgri + receberSis);
+  document.getElementById('finGeralReceber').textContent = fmt(receberAgri); // só Agrimensura tem "a receber"
   document.getElementById('finGeralAgri').textContent = fmt(receberAgri);
-  document.getElementById('finGeralSis').textContent = fmt(receberSis);
+  document.getElementById('finGeralSis').textContent = fmt(recebidoSis);
 
   const pendentes = servicos
     .map(s => ({ ...s, saldo: Number(s.valor) - totalPago(s) }))
@@ -2429,6 +2484,13 @@ function getClientes() {
 }
 
 function abrirModalClientes() {
+  const isAnalista = (atividadeAtual === 'analista');
+  const inpNome = document.getElementById('cliente-nome');
+  const inpCartorio = document.getElementById('cliente-cartorio');
+
+  if (inpNome) inpNome.placeholder = isAnalista ? 'Nome do Oficial *' : 'Nome completo *';
+  if (inpCartorio) inpCartorio.style.display = isAnalista ? 'block' : 'none';
+
   document.getElementById('modal-clientes').style.display = 'flex';
   renderizarListaClientes();
 }
@@ -2440,35 +2502,39 @@ function fecharModalClientes() {
 function salvarCliente() {
   const id = document.getElementById('cliente-id').value;
   const nome = document.getElementById('cliente-nome').value.trim();
+  const cartorio = document.getElementById('cliente-cartorio').value.trim();
   const cpf = document.getElementById('cliente-cpf').value.trim() || '000.000.000-00';
   const contato = document.getElementById('cliente-contato').value.trim();
+  const atividade = atividadeAtual || 'agrimensura';
 
   if (!nome || !contato) {
     alert('Preencha pelo menos Nome e Contato.');
     return;
   }
 
-  const atividade = atividadeAtual || 'agrimensura';
   let clientes = getClientes();
   if (id) {
     const idx = clientes.findIndex(c => c.id === id);
-    if (idx !== -1) clientes[idx] = { id, nome, cpf, contato, atividade };
+    if (idx !== -1) clientes[idx] = { id, nome, cartorio, cpf, contato, atividade };
   } else {
-    clientes.push({ id: Date.now().toString(), nome, cpf, contato, atividade });
+    clientes.push({ id: Date.now().toString(), nome, cartorio, cpf, contato, atividade });
   }
 
   localStorage.setItem(KEY_CLIENTES, JSON.stringify(clientes));
   document.getElementById('cliente-id').value = '';
+  document.getElementById('cliente-cartorio').value = '';
   document.getElementById('cliente-nome').value = '';
   document.getElementById('cliente-cpf').value = '';
   document.getElementById('cliente-contato').value = '';
 
   renderizarListaClientes();
-  carregarSelectClientes();	
+  carregarSelectClientes();
+  if (typeof carregarSelectClientesSaas === 'function') carregarSelectClientesSaas();
 }
-
+	
 function renderizarListaClientes() {
   const lista = document.getElementById('lista-clientes');
+  const isAnalista = (atividadeAtual === 'analista');
   const clientes = getClientes().filter(
     c => (c.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura')
   );
@@ -2479,7 +2545,7 @@ function renderizarListaClientes() {
   lista.innerHTML = clientes.map(c => `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid #eee; border-radius:6px;">
       <div style="min-width:0; flex:1;">
-        <strong>${escapeHtml(c.nome)}</strong><br>
+        <strong>${escapeHtml(c.nome)}</strong>${isAnalista && c.cartorio ? `<br><small style="color:#1565c0; font-weight:600;">${escapeHtml(c.cartorio)}</small>` : ''}<br>
         <small style="color:#666;">CPF/CNPJ: ${escapeHtml(c.cpf)} | Tel: ${escapeHtml(c.contato)}</small>
       </div>
       <div style="display:flex; gap:6px; flex-shrink:0;">
@@ -2489,7 +2555,7 @@ function renderizarListaClientes() {
     </div>
   `).join('');
 }
-
+	
 function excluirCliente(id) {
   const cliente = getClientes().find(c => c.id === id);
   if (!cliente) return;
@@ -2507,23 +2573,24 @@ function excluirCliente(id) {
   );
 }
 
-function carregarSelectClientes() {
-  const select = document.getElementById('servico-cliente-id');
+function carregarSelectClientesSaas() {
+  const select = document.getElementById('saas-cliente-id');
   if (!select) return;
   const clientes = getClientes()
-    .filter(c => (c.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura'))
-    .sort((a, b) => a.nome.localeCompare(b.nome));
-  select.innerHTML = '<option value="">-- Selecione um cliente --</option>' +
-    clientes.map(c => `<option value="${c.id}">${c.nome} (${c.cpf})</option>`).join('');
+    .filter(c => c.atividade === 'analista')
+    .sort((a, b) => (a.cartorio || a.nome).localeCompare(b.cartorio || b.nome));
+  select.innerHTML = '<option value="">-- Selecione um cartório --</option>' +
+    clientes.map(c => `<option value="${c.id}">${escapeHtml(c.cartorio ? `${c.cartorio} — Of. ${c.nome}` : c.nome)}</option>`).join('');
 }
-
+	
 function editarCliente(id) {
   const c = getClientes().find(x => x.id === id);
   if (!c) return;
   document.getElementById('cliente-id').value = c.id;
-  document.getElementById('cliente-nome').value = c.nome;
+  document.getElementById('cliente-cartorio').value = c.cartorio || '';
+  document.getElementById('cliente-nome').value = c.nome || '';
   document.getElementById('cliente-cpf').value = c.cpf === '000.000.000-00' ? '' : c.cpf;
-  document.getElementById('cliente-contato').value = c.contato;
+  document.getElementById('cliente-contato').value = c.contato || '';
 }
 
 	document.getElementById('servico-cliente-id')?.addEventListener('change', (e) => {
@@ -2570,9 +2637,7 @@ function conectarGoogleSheets() {
   tokenClient.requestAccessToken();
 }
 
-// Chama esta função sempre que registrar um "+Pagamento"
 async function registrarPagamentoNoCarneLeao(pagamento) {
-  // pagamento = { pagador, cpf, descricao, tipoPag, valor, dataISO }
   const dataObj = new Date(pagamento.dataISO + 'T12:00:00');
   const mesIdx = dataObj.getMonth();
   const aba = NOMES_ABAS_MES[mesIdx];
@@ -2587,20 +2652,28 @@ async function registrarPagamentoNoCarneLeao(pagamento) {
     diaMes
   ];
 
-  // Se estiver offline ou sem token, guarda na fila local
   if (!navigator.onLine || !accessToken) {
     const fila = JSON.parse(localStorage.getItem('carne_leao_pendentes')) || [];
     fila.push({ aba, linha });
     localStorage.setItem('carne_leao_pendentes', JSON.stringify(fila));
-    alert('Pagamento salvo localmente! Quando estiver online e conectado ao Google, ele será enviado para o Carnê Leão.');
+    showToast('Salvo na fila! Conecte ao Carnê Leão para enviar.');
     return;
   }
 
-  await enviarLinhaSheets(aba, linha);
+  try {
+    await enviarLinhaSheets(aba, linha);
+    showToast('Enviado para a aba ' + aba + '!');
+  } catch (err) {
+    console.error('Erro Carnê Leão:', err);
+    const fila = JSON.parse(localStorage.getItem('carne_leao_pendentes')) || [];
+    fila.push({ aba, linha });
+    localStorage.setItem('carne_leao_pendentes', JSON.stringify(fila));
+    alert('Falha ao enviar para o Google Sheets (' + err.message + '). Ficou salvo na fila pendente.');
+  }
 }
 
 async function enviarLinhaSheets(aba, linha) {
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(aba + '!A:F')}:append?valueInputOption=USER_ENTERED`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent("'" + aba + "'!A:F")}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
   const resp = await fetch(url, {
     method: 'POST',
     headers: {
@@ -2611,10 +2684,11 @@ async function enviarLinhaSheets(aba, linha) {
   });
 
   if (!resp.ok) {
-    throw new Error('Erro ao gravar na planilha: ' + resp.status);
+    const txt = await resp.text();
+    throw new Error(resp.status + ' - ' + txt.slice(0, 120));
   }
 }
-
+	
 async function sincronizarPendentesCarneLeao() {
   const fila = JSON.parse(localStorage.getItem('carne_leao_pendentes')) || [];
   if (fila.length === 0 || !accessToken) return;
