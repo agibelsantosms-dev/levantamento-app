@@ -837,6 +837,17 @@ function carregarSelectClientesSaas() {
     clientes.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
 }
 
+function carregarSelectClientes() {
+  const select = document.getElementById('servico-cliente-id');
+  if (!select) return;
+  const atividade = atividadeAtual || 'agrimensura';
+  const clientes = getClientes()
+    .filter(c => (c.atividade || 'agrimensura') === atividade)
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+  select.innerHTML = '<option value="">-- Selecione um cliente --</option>' +
+    clientes.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
+}
+
 function openRecebimentoSaasModal(clienteIdPreSelecionado = '') {
   carregarSelectClientesSaas();
 
@@ -2492,9 +2503,6 @@ function abrirAtividade(tipo) {
   // Atualiza visibilidade do botão + flutuante
   document.getElementById('fabNewService').style.display = 'flex';
   document.getElementById('fabNewCroqui').style.display = 'none';
-
-  carregarSelectClientes();
-  render();
 	
   carregarSelectClientes();
   render();
@@ -2525,7 +2533,7 @@ function abrirFinanceiroGeral() {
 function fecharFinanceiroGeral() {
   document.getElementById('tela-financeiro-geral').style.display = 'none';
   document.getElementById('tela-selecao').style.display = 'flex';
-  atualizarThemeColor('#F2891D');
+  atualizarThemeColor('#17171A');
 }
 
 function renderFinanceiroGeral() {
