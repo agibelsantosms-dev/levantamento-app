@@ -36,7 +36,9 @@ body.tema-analista {
 
 body.tema-analista .bg-photo {
   background-image: url('./icons/icon-883x1024.png') !important;
-  background-position: center center;
+  background-position: center 150px;
+  background-size: cover;
+  background-repeat: no-repeat;
   opacity: 0.45;
 }
 
@@ -454,13 +456,51 @@ html, body { height: 100%; }
       <div style="font-size:40px; margin-bottom:8px;">📐</div>
       Agrimensura
     </button>
-
     <button onclick="abrirAtividade('analista')" style="flex:1; min-width:180px; padding:28px 20px; border-radius:14px; border:2px solid #1565c0; background:#fff; cursor:pointer; font-size:16px; font-weight:bold; color:#1565c0; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
       <div style="font-size:40px; margin-bottom:8px;">💻</div>
       Analista de Sistemas
     </button>
+	  <button onclick="abrirFinanceiroGeral()" style="flex:1 1 100%; padding:18px 20px; border-radius:14px; border:2px solid var(--orange); background:rgba(35,34,37,0.92); cursor:pointer; font-size:15px; font-weight:bold; color:var(--ink); box-shadow:0 4px 12px rgba(0,0,0,0.2);">
+      📊 Financeiro Geral (Agrimensura + Sistemas)
+    </button>
   </div>
 </div>
+
+<div id="tela-financeiro-geral" style="display:none; position:relative; z-index:1; max-width:920px; margin:0 auto; padding:24px 18px 60px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+    <div>
+      <h2 style="font-size:22px; margin-bottom:4px;">Financeiro Geral</h2>
+      <p style="color:var(--ink-dim); font-size:13px;">Consolidado de Agrimensura e Analista de Sistemas</p>
+    </div>
+    <button class="btn small secondary" type="button" onclick="fecharFinanceiroGeral()">← Voltar</button>
+  </div>
+
+  <div class="fin-grid">
+    <div class="fin-card faturado">
+      <div class="label">Total Faturado em <span id="finGeralYear"></span></div>
+      <div class="value" id="finGeralFaturado">R$ 0,00</div>
+    </div>
+    <div class="fin-card receber">
+      <div class="label">Total Geral a Receber</div>
+      <div class="value" id="finGeralReceber">R$ 0,00</div>
+    </div>
+  </div>
+
+  <div class="fin-grid">
+    <div class="fin-card">
+      <div class="label">Agrimensura — A Receber</div>
+      <div class="value" id="finGeralAgri" style="color:#7FB88F; font-size:22px;">R$ 0,00</div>
+    </div>
+    <div class="fin-card">
+      <div class="label">Analista de Sistemas — A Receber</div>
+      <div class="value" id="finGeralSis" style="color:#1E88E5; font-size:22px;">R$ 0,00</div>
+    </div>
+  </div>
+
+  <div class="fin-list-title">Todos os clientes com saldo em aberto</div>
+  <div id="finGeralList"></div>
+</div>
+	
 	<div id="app-principal" style="display:none;">
   <div class="wrap">
     <header>
@@ -688,12 +728,12 @@ html, body { height: 100%; }
         <textarea id="inpServicoObs" maxlength="2000" placeholder="Detalhes do serviço, endereço, condições combinadas etc."></textarea>
         <div class="charcount"><span id="servicoObsCount">0</span>/2000</div>
       </div>
-      <div class="field">
-        <label>Croqui associado</label>
-        <select id="inpServicoCroqui">
-          <option value="">Nenhum croqui associado</option>
-        </select>
-      </div>
+      <div class="field" id="fieldCroquiAssociado">
+		  <label>Croqui associado</label>
+		  <select id="inpServicoCroqui">
+		    <option value="">Nenhum croqui associado</option>
+		  </select>
+		</div>
       <div class="modal-actions">
         <button class="btn secondary" id="cancelService">Cancelar</button>
         <button class="btn" id="saveService">Salvar</button>
@@ -884,7 +924,10 @@ function renderServicos() {
 
         <div class="card-actions">
           ${!quitado ? `<button class="btn small" onclick="openPaymentModal('${s.id}')">+ Pagamento</button>` : ''}
-          <button class="btn small secondary" onclick="${s.croquiId ? `openCroqui('${s.croquiId}')` : `newCroquiForService('${s.id}')`}">${s.croquiId ? '⌘ Croqui' : '+ Croqui'}</button>
+            ${(atividadeAtual !== 'analista')
+			  ? `<button class="btn small secondary" onclick="${s.croquiId ? `openCroqui('${s.croquiId}')` : `newCroquiForService('${s.id}')`}">${s.croquiId ? '⌘ Croqui' : '+ Croqui'}</button>`
+			  : ''
+			}
           <button class="btn small secondary" onclick="openEditServiceModal('${s.id}')">Editar</button>
           <button class="btn small secondary" onclick="togglePayments('${s.id}')">Histórico (${s.pagamentos.length})</button>
           <button class="btn small danger" onclick="deleteService('${s.id}')">Excluir</button>
@@ -897,27 +940,30 @@ function renderServicos() {
 }
 
 function renderFinanceiro() {
-  const doSetor = servicos.filter(s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura'));
   const year = new Date().getFullYear();
   document.getElementById('finYear').textContent = year;
 
-  const faturadoAno = servicos
+  const doSetor = servicos.filter(
+    s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura')
+  );
+
+  const faturadoAno = doSetor
     .filter(s => s.data && new Date(s.data + 'T00:00:00').getFullYear() === year)
     .reduce((acc, s) => acc + Number(s.valor), 0);
 
-  const totalReceber = servicos.reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
+  const totalReceber = doSetor.reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
 
   document.getElementById('finFaturadoAno').textContent = fmt(faturadoAno);
   document.getElementById('finReceber').textContent = fmt(totalReceber);
 
-  const pendentes = servicos
+  const pendentes = doSetor
     .map(s => ({...s, saldo: Number(s.valor) - totalPago(s)}))
     .filter(s => s.saldo > 0.004)
     .sort((a,b) => b.saldo - a.saldo);
 
   const finList = document.getElementById('finList');
   if (pendentes.length === 0) {
-    finList.innerHTML = `<div class="empty"><div class="eyebrow">Tudo em dia</div>Nenhum cliente com saldo pendente no momento.</div>`;
+    finList.innerHTML = `<div class="empty"><div class="eyebrow">Tudo em dia</div>Nenhum cliente com saldo pendente nesta atividade.</div>`;
     return;
   }
   finList.innerHTML = pendentes.map(s => `
@@ -987,6 +1033,10 @@ function populateCroquiSelect(selectedId) {
 }
 
 function openNewServiceModal() {
+	const fieldCroqui = document.getElementById('fieldCroquiAssociado');
+	if (fieldCroqui) {
+	  fieldCroqui.style.display = (atividadeAtual === 'analista') ? 'none' : 'block';
+	}
   editingServiceId = null;
   document.getElementById('serviceModalTitle').textContent = 'Novo serviço';
   document.getElementById('serviceModalSub').textContent = 'Registre o cliente e o valor combinado';
@@ -1019,6 +1069,12 @@ function openEditServiceModal(id) {
     const porNome = getClientes().find(c => c.nome === s.cliente);
     selectCliente.value = porNome ? porNome.id : '';
   }
+
+	const fieldCroqui = document.getElementById('fieldCroquiAssociado');
+	if (fieldCroqui) {
+	  fieldCroqui.style.display = (atividadeAtual === 'analista') ? 'none' : 'block';
+	}
+	
   document.getElementById('inpEnviarWhatsapp').checked = !!s.enviarWhatsapp;
   document.getElementById('inpWhatsapp').value = s.whatsapp || '';
   document.getElementById('inpDescricao').value = s.descricao || '';
@@ -2155,12 +2211,13 @@ function salvarCliente() {
     return;
   }
 
+  const atividade = atividadeAtual || 'agrimensura';
   let clientes = getClientes();
   if (id) {
     const idx = clientes.findIndex(c => c.id === id);
-    if (idx !== -1) clientes[idx] = { id, nome, cpf, contato };
+    if (idx !== -1) clientes[idx] = { id, nome, cpf, contato, atividade };
   } else {
-    clientes.push({ id: Date.now().toString(), nome, cpf, contato });
+    clientes.push({ id: Date.now().toString(), nome, cpf, contato, atividade });
   }
 
   localStorage.setItem(KEY_CLIENTES, JSON.stringify(clientes));
@@ -2175,9 +2232,11 @@ function salvarCliente() {
 
 function renderizarListaClientes() {
   const lista = document.getElementById('lista-clientes');
-  const clientes = getClientes();
+  const clientes = getClientes().filter(
+    c => (c.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura')
+  );
   if (clientes.length === 0) {
-    lista.innerHTML = '<p style="color:#777; font-size:14px;">Nenhum cliente cadastrado ainda.</p>';
+    lista.innerHTML = '<p style="color:#777; font-size:14px;">Nenhum cliente cadastrado nesta atividade ainda.</p>';
     return;
   }
   lista.innerHTML = clientes.map(c => `
@@ -2191,6 +2250,16 @@ function renderizarListaClientes() {
   `).join('');
 }
 
+function carregarSelectClientes() {
+  const select = document.getElementById('servico-cliente-id');
+  if (!select) return;
+  const clientes = getClientes()
+    .filter(c => (c.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura'))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+  select.innerHTML = '<option value="">-- Selecione um cliente --</option>' +
+    clientes.map(c => `<option value="${c.id}">${c.nome} (${c.cpf})</option>`).join('');
+}
+
 function editarCliente(id) {
   const c = getClientes().find(x => x.id === id);
   if (!c) return;
@@ -2198,14 +2267,6 @@ function editarCliente(id) {
   document.getElementById('cliente-nome').value = c.nome;
   document.getElementById('cliente-cpf').value = c.cpf === '000.000.000-00' ? '' : c.cpf;
   document.getElementById('cliente-contato').value = c.contato;
-}
-
-function carregarSelectClientes() {
-  const select = document.getElementById('servico-cliente-id');
-  if (!select) return;
-  const clientes = getClientes().sort((a, b) => a.nome.localeCompare(b.nome));
-  select.innerHTML = '<option value="">-- Selecione um cliente --</option>' +
-    clientes.map(c => `<option value="${c.id}">${c.nome} (${c.cpf})</option>`).join('');
 }
 
 	document.getElementById('servico-cliente-id')?.addEventListener('change', (e) => {
