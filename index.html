@@ -784,7 +784,39 @@ html, body { height: 100%; }
       </div>
     </div>
   </div>
-
+<!-- Modal: registrar recebimento SaaS (Analista de Sistemas) -->
+<div class="overlay" id="overlayRecebimentoSaaS">
+  <div class="modal">
+    <h2>Registrar recebimento</h2>
+    <div class="sub">Mensalidade / valor recebido do sistema (sem WhatsApp)</div>
+    <div class="field">
+      <label>Cliente / Cartório</label>
+      <select id="saas-cliente-id" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px;">
+        <option value="">-- Selecione um cliente --</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Descrição</label>
+      <input type="text" id="inpSaasDescricao" value="Mensalidade Sistema Prenotar" placeholder="Ex: Mensalidade Sistema Prenotar">
+    </div>
+    <div class="field">
+      <label>Valor recebido (R$)</label>
+      <input type="number" id="inpSaasValor" placeholder="210,00" step="0.01" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label>Data do recebimento</label>
+      <input type="date" id="inpSaasData">
+    </div>
+    <div class="field">
+      <label>Forma de pagamento</label>
+      <input type="text" id="inpSaasTipoPag" value="Pix" placeholder="Ex: Pix, Transferência, Dinheiro">
+    </div>
+    <div class="modal-actions">
+      <button class="btn secondary" id="cancelSaas">Cancelar</button>
+      <button class="btn" id="saveSaas">Salvar recebimento</button>
+    </div>
+  </div>
+</div>
   <button class="fab" id="fabNewService" title="Novo serviço">+</button>
   <button class="fab" id="fabNewCroqui" title="Novo croqui" style="display:none;">+</button>
 		</div> <!-- fecha #app-principal -->
@@ -792,6 +824,75 @@ html, body { height: 100%; }
   <div class="toast" id="toast"></div>
 
 <script>
+
+const overlaySaas = document.getElementById('overlayRecebimentoSaaS');
+
+function carregarSelectClientesSaas() {
+  const select = document.getElementById('saas-cliente-id');
+  if (!select) return;
+  const clientes = getClientes()
+    .filter(c => c.atividade === 'analista')
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+  select.innerHTML = '<option value="">-- Selecione um cliente --</option>' +
+    clientes.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
+}
+
+function openRecebimentoSaasModal() {
+  carregarSelectClientesSaas();
+  document.getElementById('saas-cliente-id').value = '';
+  document.getElementById('inpSaasDescricao').value = 'Mensalidade Sistema Prenotar';
+  document.getElementById('inpSaasValor').value = '';
+  document.getElementById('inpSaasData').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('inpSaasTipoPag').value = 'Pix';
+  overlaySaas.classList.add('open');
+}
+
+document.getElementById('cancelSaas').onclick = () => overlaySaas.classList.remove('open');
+
+document.getElementById('saveSaas').onclick = async () => {
+  const clienteId = document.getElementById('saas-cliente-id').value;
+  const clienteObj = getClientes().find(c => c.id === clienteId);
+  const cliente = clienteObj ? clienteObj.nome : '';
+  const descricao = document.getElementById('inpSaasDescricao').value.trim() || 'Mensalidade Sistema';
+  const valor = parseFloat(document.getElementById('inpSaasValor').value);
+  const data = document.getElementById('inpSaasData').value || new Date().toISOString().slice(0, 10);
+  const tipoPag = document.getElementById('inpSaasTipoPag').value.trim() || 'Pix';
+
+  if (!cliente) { showToast('Selecione um cliente / cartório.'); return; }
+  if (!valor || valor <= 0) { showToast('Informe um valor válido.'); return; }
+
+  const novo = {
+    id: genId(),
+    atividade: 'analista',
+    tipo: 'saas',
+    clienteId,
+    cliente,
+    descricao,
+    valor,
+    data,
+    confirmado: true,
+    enviarWhatsapp: false,
+    whatsapp: '',
+    pagamentos: [{ id: genId(), valor, data, obs: tipoPag }]
+  };
+
+  servicos.push(novo);
+  await saveData();
+  overlaySaas.classList.remove('open');
+  render();
+
+  registrarPagamentoNoCarneLeao({
+    pagador: cliente,
+    cpf: clienteObj ? clienteObj.cpf : '000.000.000-00',
+    descricao,
+    tipoPag,
+    valor,
+    dataISO: data
+  }).catch(err => console.error('Erro Carnê Leão:', err));
+
+  showToast('Recebimento salvo e enviado ao Carnê Leão.');
+};
+	
 let servicos = [];
 let activeServiceId = null;
 
@@ -868,6 +969,49 @@ let activeSubtab = 'aberto';
 
 function renderServicos() {
   const list = document.getElementById('list');
+
+const subtabsEl = document.querySelector('.subtabs');
+  if (subtabsEl) subtabsEl.style.display = (atividadeAtual === 'analista') ? 'none' : 'flex';
+
+  if (atividadeAtual === 'analista') {
+    const recebimentos = servicos
+      .filter(s => s.atividade === 'analista')
+      .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+
+    const totalRecebido = recebimentos.reduce((acc, s) => acc + totalPago(s), 0);
+    document.querySelector('.summary .label').textContent = 'Total recebido';
+    document.getElementById('totalOwed').textContent = fmt(totalRecebido);
+
+    if (recebimentos.length === 0) {
+      list.innerHTML = `<div class="empty"><div class="eyebrow">Nenhum recebimento</div>Toque no + para lançar o primeiro pagamento mensal do sistema.</div>`;
+      return;
+    }
+
+    list.innerHTML = recebimentos.map(s => {
+      const dataFmt = s.data ? new Date(s.data + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
+      const forma = (s.pagamentos && s.pagamentos[0] && s.pagamentos[0].obs) ? s.pagamentos[0].obs : 'Pix';
+      return `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <div class="point-id">Recebido em ${dataFmt} · ${escapeHtml(forma)}</div>
+              <div class="client-name">${escapeHtml(s.cliente)}</div>
+              <div class="service-desc">${escapeHtml(s.descricao)}</div>
+            </div>
+            <div class="status-tag status-quitado">${fmt(s.valor)}</div>
+          </div>
+          <div class="card-actions">
+            <button class="btn small danger" onclick="deleteService('${s.id}')">Excluir</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+    return;
+  }
+
+  // Em Agrimensura, volta o rótulo do cabeçalho para "Total a receber"
+  document.querySelector('.summary .label').textContent = 'Total a receber';
+	
   const doSetor = servicos.filter(s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura'));
   const total = doSetor.reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
   document.getElementById('totalOwed').textContent = fmt(total);
@@ -1096,7 +1240,13 @@ function openEditServiceModal(id) {
   overlayService.classList.add('open');
 }
 	
-document.getElementById('fabNewService').onclick = openNewServiceModal;
+document.getElementById('fabNewService').onclick = () => {
+  if (atividadeAtual === 'analista') {
+    openRecebimentoSaasModal();
+  } else {
+    openNewServiceModal();
+  }
+};
 document.getElementById('fabNewService').style.left = '50%';
 document.getElementById('fabNewService').style.right = 'auto';
 document.getElementById('fabNewService').style.transform = 'translateX(-50%)';
