@@ -796,6 +796,16 @@ let activeServiceId = null;
 
 const fmt = (n) => 'R$ ' + (Number(n)||0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
+function atualizarThemeColor(cor) {
+  let meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute('content', cor);
+}
+	
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -2147,6 +2157,8 @@ function abrirAtividade(tipo) {
 
   const isAnalista = (tipo === 'analista');
 
+	atualizarThemeColor(isAnalista ? '#1E88E5' : '#F2891D');
+
   // 1.1 e 1.4: Ativa/desativa tema azul + imagem de fundo ./icons/icon-883x1024.png
   document.body.classList.toggle('tema-analista', isAnalista);
 
@@ -2184,6 +2196,7 @@ function voltarSelecao() {
   document.getElementById('app-principal').style.display = 'none';
   document.getElementById('tela-selecao').style.display = 'flex';
   document.body.classList.remove('tema-analista');
+	atualizarThemeColor('#F2891D'); // ou '#17171A' se preferir escuro na tela inicial
 }
 const KEY_CLIENTES = 'clientes_agibel';
 
@@ -2240,14 +2253,34 @@ function renderizarListaClientes() {
     return;
   }
   lista.innerHTML = clientes.map(c => `
-    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid #eee; border-radius:6px;">
-      <div>
-        <strong>${c.nome}</strong><br>
-        <small style="color:#666;">CPF/CNPJ: ${c.cpf} | Tel: ${c.contato}</small>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid #eee; border-radius:6px;">
+      <div style="min-width:0; flex:1;">
+        <strong>${escapeHtml(c.nome)}</strong><br>
+        <small style="color:#666;">CPF/CNPJ: ${escapeHtml(c.cpf)} | Tel: ${escapeHtml(c.contato)}</small>
       </div>
-      <button onclick="editarCliente('${c.id}')" style="border:none; background:#e3f2fd; color:#1565c0; padding:6px 10px; border-radius:6px; cursor:pointer;">Editar</button>
+      <div style="display:flex; gap:6px; flex-shrink:0;">
+        <button onclick="editarCliente('${c.id}')" style="border:none; background:#e3f2fd; color:#1565c0; padding:6px 10px; border-radius:6px; cursor:pointer;">Editar</button>
+        <button onclick="excluirCliente('${c.id}')" style="border:none; background:#fdecea; color:#c62828; padding:6px 10px; border-radius:6px; cursor:pointer;">Excluir</button>
+      </div>
     </div>
   `).join('');
+}
+
+function excluirCliente(id) {
+  const cliente = getClientes().find(c => c.id === id);
+  if (!cliente) return;
+
+  askConfirm(
+    'Excluir cliente',
+    `Deseja excluir "${cliente.nome}"? Os serviços já cadastrados não serão apagados.`,
+    () => {
+      const restantes = getClientes().filter(c => c.id !== id);
+      localStorage.setItem(KEY_CLIENTES, JSON.stringify(restantes));
+      renderizarListaClientes();
+      carregarSelectClientes();
+      showToast('Cliente excluído.');
+    }
+  );
 }
 
 function carregarSelectClientes() {
