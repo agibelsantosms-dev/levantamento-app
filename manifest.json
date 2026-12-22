@@ -19,6 +19,12 @@
       "sizes": "884x1024",
       "type": "image/png",      
       "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-883x1024.png",
+      "sizes": "883x1024",
+      "type": "image/png",      
+      "purpose": "any"
     }
   ]
 }
