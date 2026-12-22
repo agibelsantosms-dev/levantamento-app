@@ -2198,6 +2198,66 @@ function voltarSelecao() {
   document.body.classList.remove('tema-analista');
 	atualizarThemeColor('#F2891D'); // ou '#17171A' se preferir escuro na tela inicial
 }
+
+function abrirFinanceiroGeral() {
+  document.getElementById('tela-selecao').style.display = 'none';
+  document.getElementById('app-principal').style.display = 'none';
+  document.getElementById('tela-financeiro-geral').style.display = 'block';
+  renderFinanceiroGeral();
+}
+
+function fecharFinanceiroGeral() {
+  document.getElementById('tela-financeiro-geral').style.display = 'none';
+  document.getElementById('tela-selecao').style.display = 'flex';
+}
+
+function renderFinanceiroGeral() {
+  const year = new Date().getFullYear();
+  document.getElementById('finGeralYear').textContent = year;
+
+  const faturadoAno = servicos
+    .filter(s => s.data && new Date(s.data + 'T00:00:00').getFullYear() === year)
+    .reduce((acc, s) => acc + Number(s.valor), 0);
+
+  const receberAgri = servicos
+    .filter(s => (s.atividade || 'agrimensura') === 'agrimensura')
+    .reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
+
+  const receberSis = servicos
+    .filter(s => s.atividade === 'analista')
+    .reduce((acc, s) => acc + (Number(s.valor) - totalPago(s)), 0);
+
+  document.getElementById('finGeralFaturado').textContent = fmt(faturadoAno);
+  document.getElementById('finGeralReceber').textContent = fmt(receberAgri + receberSis);
+  document.getElementById('finGeralAgri').textContent = fmt(receberAgri);
+  document.getElementById('finGeralSis').textContent = fmt(receberSis);
+
+  const pendentes = servicos
+    .map(s => ({ ...s, saldo: Number(s.valor) - totalPago(s) }))
+    .filter(s => s.saldo > 0.004)
+    .sort((a, b) => b.saldo - a.saldo);
+
+  const list = document.getElementById('finGeralList');
+  if (pendentes.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="eyebrow">Tudo em dia</div>Nenhum saldo pendente nas duas atividades.</div>`;
+    return;
+  }
+
+  list.innerHTML = pendentes.map(s => {
+    const tag = (s.atividade === 'analista') ? 'Sistemas' : 'Agrimensura';
+    const corTag = (s.atividade === 'analista') ? '#1E88E5' : '#7FB88F';
+    return `
+      <div class="fin-row">
+        <div>
+          <div class="name">${escapeHtml(s.cliente)} <span style="font-size:11px; color:${corTag}; font-family:'JetBrains Mono', monospace;">[${tag}]</span></div>
+          <div class="desc">${escapeHtml(s.descricao || 'Serviço sem descrição')}</div>
+        </div>
+        <div class="amt">${fmt(s.saldo)}</div>
+      </div>
+    `;
+  }).join('');
+}
+	
 const KEY_CLIENTES = 'clientes_agibel';
 
 function getClientes() {
