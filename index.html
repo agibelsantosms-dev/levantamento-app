@@ -838,13 +838,28 @@ function carregarSelectClientesSaas() {
     clientes.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
 }
 
-function openRecebimentoSaasModal() {
+function openRecebimentoSaasModal(clienteIdPreSelecionado = '') {
   carregarSelectClientesSaas();
-  document.getElementById('saas-cliente-id').value = '';
-  document.getElementById('inpSaasDescricao').value = 'Mensalidade Sistema Prenotar';
-  document.getElementById('inpSaasValor').value = '';
-  document.getElementById('inpSaasData').value = new Date().toISOString().slice(0, 10);
+
+  const hoje = new Date();
+  const dataHojeISO = hoje.toISOString().slice(0, 10);
+  const mesRef = NOMES_ABAS_MES[hoje.getMonth()]; // Ex: "12.DEZEMBRO"
+
+  // 1.5: Descrição padrão com o mês corrente
+  document.getElementById('inpSaasDescricao').value =
+    `Mensalidade SistemaPrenotar - mês ref.: ${mesRef}`;
+
+  // 1.6: Pega o último valor registrado em Analista de Sistemas
+  const ultimos = servicos
+    .filter(s => s.atividade === 'analista' && Number(s.valor) > 0)
+    .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  const ultimoValor = ultimos.length > 0 ? Number(ultimos[0].valor).toFixed(2) : '';
+
+  document.getElementById('saas-cliente-id').value = clienteIdPreSelecionado || '';
+  document.getElementById('inpSaasValor').value = ultimoValor;
+  document.getElementById('inpSaasData').value = dataHojeISO;
   document.getElementById('inpSaasTipoPag').value = 'Pix';
+
   overlaySaas.classList.add('open');
 }
 
@@ -882,6 +897,9 @@ document.getElementById('saveSaas').onclick = async () => {
   overlaySaas.classList.remove('open');
   render();
 
+const cartorioTxt = clienteObj && clienteObj.cartorio ? `, ${clienteObj.cartorio}` : '';
+  const descricaoPlanilha = `${descricao}${cartorioTxt}`;
+	
   registrarPagamentoNoCarneLeao({
     pagador: cliente,
     cpf: clienteObj ? clienteObj.cpf : '000.000.000-00',
@@ -974,21 +992,73 @@ function renderServicos() {
 const subtabsEl = document.querySelector('.subtabs');
   if (subtabsEl) subtabsEl.style.display = (atividadeAtual === 'analista') ? 'none' : 'flex';
 
+  const subtabsEl = document.querySelector('.subtabs');
+  if (subtabsEl) subtabsEl.style.display = 'flex'; // sempre visível nas duas atividades
+
   if (atividadeAtual === 'analista') {
-    const recebimentos = servicos
-      .filter(s => s.atividade === 'analista')
-      .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+    const hoje = new Date();
+    const year = hoje.getFullYear();
+    const mesAtual = hoje.getMonth();
 
-    const totalRecebido = recebimentos.reduce((acc, s) => acc + totalPago(s), 0);
-    document.querySelector('.summary .label').textContent = 'Total recebido';
-    document.getElementById('totalOwed').textContent = fmt(totalRecebido);
+    const recebimentos = servicos.filter(s => s.atividade === 'analista');
+    const recebidosMes = recebimentos.filter(s => {
+      if (!s.data) return false;
+      const d = new Date(s.data + 'T00:00:00');
+      return d.getFullYear() === year && d.getMonth() === mesAtual;
+    });
 
-    if (recebimentos.length === 0) {
+    const totalRecebidoMes = recebidosMes.reduce((acc, s) => acc + totalPago(s), 0);
+    document.querySelector('.summary .label').textContent = 'Recebido no mês';
+    document.getElementById('totalOwed').textContent = fmt(totalRecebidoMes);
+
+    // 1.2: Sub-aba "Em aberto" -> cartórios cadastrados que ainda NÃO pagaram no mês corrente
+    if (activeSubtab === 'aberto') {
+      const clientesSis = getClientes().filter(c => c.atividade === 'analista');
+      const pagaramIds = new Set(recebidosMes.map(r => r.clienteId).filter(Boolean));
+      const pagaramNomes = new Set(recebidosMes.map(r => (r.cliente || '').trim().toLowerCase()));
+
+      const pendentesMes = clientesSis.filter(c => {
+        const pagouPorId = pagaramIds.has(c.id);
+        const pagouPorNome = pagaramNomes.has((c.nome || '').trim().toLowerCase());
+        return !pagouPorId && !pagouPorNome;
+      });
+
+      if (clientesSis.length === 0) {
+        list.innerHTML = `<div class="empty"><div class="eyebrow">Sem clientes</div>Cadastre os cartórios em "👤 Clientes" para acompanhar os pagamentos.</div>`;
+        return;
+      }
+
+      if (pendentesMes.length === 0) {
+        list.innerHTML = `<div class="empty"><div class="eyebrow">Tudo em dia</div>Todos os cartórios já pagaram neste mês.</div>`;
+        return;
+      }
+
+      list.innerHTML = pendentesMes.map(c => `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <div class="point-id">Pendente em ${NOMES_ABAS_MES[mesAtual]}</div>
+              <div class="client-name">${escapeHtml(c.cartorio || c.nome)}</div>
+              <div class="service-desc">${c.cartorio ? 'Oficial: ' + escapeHtml(c.nome) : 'Aguardando pagamento mensal'}</div>
+            </div>
+            <div class="status-tag status-pendente">Em aberto</div>
+          </div>
+          <div class="card-actions">
+            <button class="btn small" onclick="openRecebimentoSaasModal('${c.id}')">+ Recebimento</button>
+          </div>
+        </div>
+      `).join('');
+      return;
+    }
+
+    // 1.2: Sub-aba "Quitados" -> pagamentos já recebidos
+    const quitados = [...recebimentos].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+    if (quitados.length === 0) {
       list.innerHTML = `<div class="empty"><div class="eyebrow">Nenhum recebimento</div>Toque no + para lançar o primeiro pagamento mensal do sistema.</div>`;
       return;
     }
 
-    list.innerHTML = recebimentos.map(s => {
+    list.innerHTML = quitados.map(s => {
       const dataFmt = s.data ? new Date(s.data + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
       const forma = (s.pagamentos && s.pagamentos[0] && s.pagamentos[0].obs) ? s.pagamentos[0].obs : 'Pix';
       return `
@@ -1009,6 +1079,8 @@ const subtabsEl = document.querySelector('.subtabs');
     }).join('');
     return;
   }
+
+  document.querySelector('.summary .label').textContent = 'Total a receber';
 
   // Em Agrimensura, volta o rótulo do cabeçalho para "Total a receber"
   document.querySelector('.summary .label').textContent = 'Total a receber';
@@ -1129,6 +1201,10 @@ function renderFinanceiro() {
       return !pagouPorId && !pagouPorNome;
     });
 
+	  // Dentro de if (atividadeAtual === 'analista') em renderFinanceiro():
+    const finReceberLabel = document.querySelector('.fin-card.receber .label');
+    if (finReceberLabel) finReceberLabel.textContent = 'Recebido em ' + NOMES_ABAS_MES[mesAtual];
+
     const finList = document.getElementById('finList');
     if (clientesSis.length === 0) {
       finList.innerHTML = `<div class="empty"><div class="eyebrow">Sem clientes</div>Cadastre os cartórios em "👤 Clientes" para acompanhar quem pagou no mês.</div>`;
@@ -1156,6 +1232,9 @@ function renderFinanceiro() {
   const doSetor = servicos.filter(
     s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura')
   );
+
+	const finReceberLabel = document.querySelector('.fin-card.receber .label');
+  if (finReceberLabel) finReceberLabel.textContent = 'Total ainda a receber';
 
   const faturadoAno = doSetor
     .filter(s => s.data && new Date(s.data + 'T00:00:00').getFullYear() === year)
@@ -2373,6 +2452,13 @@ function abrirAtividade(tipo) {
   if (tabCroquiBtn) {
     tabCroquiBtn.style.display = isAnalista ? 'none' : '';
   }
+
+// 1.1: Troca o texto da aba SERVIÇOS <-> PAGAMENTOS
+  const tabServicosBtn = document.querySelector('.tab-btn[data-tab="servicos"]');
+  if (tabServicosBtn) {
+    tabServicosBtn.textContent = isAnalista ? 'Pagamentos' : 'Serviços';
+  }	
+	
   // Se o usuário estava na aba Croqui antes de trocar, volta para Serviços
   if (isAnalista && document.getElementById('tab-croqui').classList.contains('active')) {
     document.querySelector('.tab-btn[data-tab="servicos"]').click();
