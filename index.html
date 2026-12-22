@@ -28,6 +28,25 @@
     --radius: 10px;
   }
 
+	/* Tema Analista de Sistemas */
+body.tema-analista {
+  --orange: #1E88E5;       /* Azul principal (botões, abas, Santos, valores) */
+  --orange-dim: #1565C0;   /* Azul mais escuro */
+}
+
+body.tema-analista .bg-photo {
+  background-image: url('./icons/icon-883x1024.png') !important;
+  background-position: center center;
+  opacity: 0.45;
+}
+
+/* Garante que o ícone do PC siga o tema */
+#icon-estacao, #icon-pc {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body { height: 100%; }
@@ -446,7 +465,8 @@ html, body { height: 100%; }
   <div class="wrap">
     <header>
       <div class="brand-block">
-        <svg class="total-station-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Ícone Estação Total (Agrimensura) -->
+		<svg id="icon-estacao" class="total-station-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <g fill="none" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 58 L26 34" stroke="var(--gray-metal)" stroke-width="2.4"/>
             <path d="M32 58 L26 34" stroke="var(--gray-metal)" stroke-width="2.4"/>
@@ -461,6 +481,20 @@ html, body { height: 100%; }
             <path d="M34 19 L38 19" stroke="var(--orange)" stroke-width="2.2"/>
           </g>
         </svg>
+
+		<!-- Ícone Computador / PC (Analista de Sistemas) -->
+		<svg id="icon-pc" class="total-station-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none;">
+		  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+		    <rect x="10" y="14" width="44" height="30" rx="3" stroke="var(--gray-metal)" stroke-width="2.6"/>
+		    <path d="M22 52 H42" stroke="var(--gray-metal)" stroke-width="2.6"/>
+		    <path d="M32 44 V52" stroke="var(--gray-metal)" stroke-width="2.6"/>
+		    <!-- Símbolo de código na tela em azul -->
+		    <path d="M25 25 L19 29 L25 33" stroke="var(--orange)" stroke-width="2.4"/>
+		    <path d="M39 25 L45 29 L39 33" stroke="var(--orange)" stroke-width="2.4"/>
+		    <path d="M34 23 L30 35" stroke="var(--orange)" stroke-width="2.4"/>
+		  </g>
+		</svg>
+		  
         <div class="brand-text">
           <h1><span class="name-first">AGIBEL</span> <span class="name-last">SANTOS</span></h1>
           <div class="brand-role">TÉCNICO GEOMENSOR</div>
@@ -2055,17 +2089,36 @@ function abrirAtividade(tipo) {
   document.getElementById('tela-selecao').style.display = 'none';
   document.getElementById('app-principal').style.display = 'block';
 
-  const brandRole = document.querySelector('.brand-role');
-  if (brandRole) {
-    brandRole.textContent = tipo === 'agrimensura'
-      ? 'TÉCNICO GEOMENSOR'
-      : 'ANALISTA DE SISTEMAS';
+  const isAnalista = (tipo === 'analista');
+
+  // 1.1 e 1.4: Ativa/desativa tema azul + imagem de fundo ./icons/icon-883x1024.png
+  document.body.classList.toggle('tema-analista', isAnalista);
+
+  // 1.2: Esconde a aba Croqui para Analista de Sistemas
+  const tabCroquiBtn = document.querySelector('.tab-btn[data-tab="croqui"]');
+  if (tabCroquiBtn) {
+    tabCroquiBtn.style.display = isAnalista ? 'none' : '';
+  }
+  // Se o usuário estava na aba Croqui antes de trocar, volta para Serviços
+  if (isAnalista && document.getElementById('tab-croqui').classList.contains('active')) {
+    document.querySelector('.tab-btn[data-tab="servicos"]').click();
   }
 
-  // Atualiza visibilidade do FAB conforme a aba ativa
+  // 1.3: Troca ícone (Estação Total vs PC) e subtítulo
+  document.getElementById('icon-estacao').style.display = isAnalista ? 'none' : 'block';
+  document.getElementById('icon-pc').style.display = isAnalista ? 'block' : 'none';
+
+  const brandRole = document.querySelector('.brand-role');
+  if (brandRole) {
+    brandRole.textContent = isAnalista
+      ? 'ANALISTA DE SISTEMAS'
+      : 'TÉCNICO GEOMENSOR';
+  }
+
+  // Atualiza visibilidade do botão + flutuante
   const abaAtiva = document.querySelector('.tab-btn.active')?.dataset.tab;
   document.getElementById('fabNewService').style.display = abaAtiva === 'servicos' ? 'flex' : 'none';
-  document.getElementById('fabNewCroqui').style.display = abaAtiva === 'croqui' ? 'flex' : 'none';
+  document.getElementById('fabNewCroqui').style.display = (!isAnalista && abaAtiva === 'croqui') ? 'flex' : 'none';
 
   carregarSelectClientes();
   render();
@@ -2074,8 +2127,8 @@ function abrirAtividade(tipo) {
 function voltarSelecao() {
   document.getElementById('app-principal').style.display = 'none';
   document.getElementById('tela-selecao').style.display = 'flex';
+  document.body.classList.remove('tema-analista');
 }
-
 const KEY_CLIENTES = 'clientes_agibel';
 
 function getClientes() {
