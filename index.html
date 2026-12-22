@@ -2476,6 +2476,26 @@ function abrirAtividade(tipo) {
   document.getElementById('fabNewService').style.display = abaAtiva === 'servicos' ? 'flex' : 'none';
   document.getElementById('fabNewCroqui').style.display = (!isAnalista && abaAtiva === 'croqui') ? 'flex' : 'none';
 
+// Reseta sempre para a aba principal e sub-aba "Em aberto" ao trocar de atividade
+  activeSubtab = 'aberto';
+  document.querySelectorAll('.subtab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.subtab === 'aberto');
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === 'servicos');
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'tab-servicos');
+  });
+
+  // Atualiza visibilidade do botão + flutuante
+  document.getElementById('fabNewService').style.display = 'flex';
+  document.getElementById('fabNewCroqui').style.display = 'none';
+
+  carregarSelectClientes();
+  render();
+	
   carregarSelectClientes();
   render();
 }
@@ -2730,7 +2750,8 @@ async function registrarPagamentoNoCarneLeao(pagamento) {
     pagamento.cpf || '000.000.000-00',
     pagamento.descricao,
     pagamento.tipoPag || 'Pix',
-    `R$ ${Number(pagamento.valor).toFixed(2).replace('.', ',')}`,
+    //`R$ ${Number(pagamento.valor).toFixed(2).replace('.', ',')}`,
+	  Number(pagamento.valor),
     diaMes
   ];
 
