@@ -1,4 +1,4 @@
-const CACHE_NAME = 'levantamento-v14';
+const CACHE_NAME = 'levantamento-v15';
 
 const FILES_TO_CACHE = [
     './',
