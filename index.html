@@ -1001,13 +1001,7 @@ function renderServicos() {
     if (activeSubtab === 'aberto') {
       const clientesSis = getClientes().filter(c => c.atividade === 'analista');
       const pagaramIds = new Set(recebidosMes.map(r => r.clienteId).filter(Boolean));
-      const pagaramNomes = new Set(recebidosMes.map(r => (r.cliente || '').trim().toLowerCase()));
-
-      const pendentesMes = clientesSis.filter(c => {
-        const pagouPorId = pagaramIds.has(c.id);
-        const pagouPorNome = pagaramNomes.has((c.nome || '').trim().toLowerCase());
-        return !pagouPorId && !pagouPorNome;
-      });
+      const pendentesMes = clientesSis.filter(c => !pagaramIds.has(c.id));
 
       if (clientesSis.length === 0) {
         list.innerHTML = `<div class="empty"><div class="eyebrow">Sem clientes</div>Cadastre os cartórios em "👤 Clientes" para acompanhar os pagamentos.</div>`;
@@ -1179,13 +1173,7 @@ function renderFinanceiro() {
     // Pega todos os clientes/cartórios cadastrados em Analista de Sistemas
     const clientesSis = getClientes().filter(c => c.atividade === 'analista');
     const pagaramIds = new Set(recebidosMes.map(r => r.clienteId).filter(Boolean));
-    const pagaramNomes = new Set(recebidosMes.map(r => (r.cliente || '').trim().toLowerCase()));
-
-    const pendentesMes = clientesSis.filter(c => {
-      const pagouPorId = pagaramIds.has(c.id);
-      const pagouPorNome = pagaramNomes.has((c.nome || '').trim().toLowerCase());
-      return !pagouPorId && !pagouPorNome;
-    });
+    const pendentesMes = clientesSis.filter(c => !pagaramIds.has(c.id));
 
 	  // Dentro de if (atividadeAtual === 'analista') em renderFinanceiro():
     const finReceberLabel = document.querySelector('.fin-card.receber .label');
@@ -1484,6 +1472,17 @@ document.getElementById('saveService').onclick = async () => {
   servicos.push(novo);
   await saveData();
 
+if (entrada && entrada > 0) {
+    registrarPagamentoNoCarneLeao({
+      pagador: cliente,
+      cpf: clienteObj ? clienteObj.cpf : '000.000.000-00',
+      descricao: montarDescricaoTopografiaCarneLeao(novo),
+      tipoPag: 'Pix',
+      valor: entrada,
+      dataISO: novo.data
+    }).catch(err => console.error('Erro Carnê Leão (entrada):', err));
+  }
+	
   overlayService.classList.remove('open');
   render();
 
@@ -1563,16 +1562,16 @@ document.getElementById('savePayment').onclick = async () => {
   s.pagamentos.push({ id: genId(), valor, data, obs });
   await saveData();
 
-	const clienteObj = getClientes().find(c => c.id === s.clienteId || c.nome === s.cliente);
+const clienteObj = getClientes().find(c => c.id === s.clienteId || c.nome === s.cliente);
   registrarPagamentoNoCarneLeao({
     pagador: s.cliente,
     cpf: clienteObj ? clienteObj.cpf : '000.000.000-00',
-    descricao: s.descricao || 'Serviço contratado',
+    descricao: montarDescricaoTopografiaCarneLeao(s),
     tipoPag: obs || 'Pix',
     valor: valor,
     dataISO: data
   }).catch(err => console.error('Erro Carnê Leão:', err));
-
+	
   overlayPayment.classList.remove('open');
   render();
 
@@ -2724,6 +2723,32 @@ function conectarGoogleSheets() {
     return;
   }
   tokenClient.requestAccessToken();
+}
+
+function montarDescricaoTopografiaCarneLeao(servico) {
+  const formatarDataCurta = (dataISO) => {
+    if (!dataISO) return '';
+    const partes = String(dataISO).slice(0, 10).split('-');
+    if (partes.length === 3) {
+      return `${partes[2]}/${partes[1]}/${partes[0].slice(-2)}`; // dd/mm/aa
+    }
+    return dataISO;
+  };
+
+  const valorContrato = Number(servico.valor) || 0;
+  const pagamentos = servico.pagamentos || [];
+  const totalJaPago = pagamentos.reduce((acc, p) => acc + Number(p.valor || 0), 0);
+  const restante = Math.max(0, valorContrato - totalJaPago);
+
+  const listaPagos = pagamentos
+    .map(p => `Pago ${fmt(p.valor)}, em ${formatarDataCurta(p.data)}`)
+    .join('; ');
+
+  if (restante <= 0.004) {
+    return `Serviço Topografia - Valor Contrato ${fmt(valorContrato)}: ${listaPagos} - SERVIÇO FINALIZADO`;
+  }
+
+  return `Serviço Topografia - Valor Contrato ${fmt(valorContrato)}: ${listaPagos}; Restante ${fmt(restante)}.`;
 }
 
 async function registrarPagamentoNoCarneLeao(pagamento) {
