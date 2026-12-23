@@ -477,7 +477,7 @@ html, body { height: 100%; }
 
   <div class="fin-grid">
     <div class="fin-card faturado">
-      <div class="label">Total Faturado em <span id="finGeralYear"></span> (Agrimensura + Analista)</div>
+      <div class="label">Total Faturado em <span id="finGeralYear"></span></div>
       <div class="value" id="finGeralFaturado">R$ 0,00</div>
     </div>
     <div class="fin-card receber">
@@ -1170,9 +1170,11 @@ function renderFinanceiro() {
     const pendentesMes = clientesSis.filter(c => !pagaramIds.has(c.id));
 
 	  // Dentro de if (atividadeAtual === 'analista') em renderFinanceiro():
-    const finReceberLabel = document.querySelector('.fin-card.receber .label');
-	  if (finReceberLabel) finReceberLabel.textContent = 'Total recebido';
-    if (finReceberLabel) finReceberLabel.textContent = 'Recebido em ' + NOMES_ABAS_MES[mesAtual];
+    //const finReceberLabel = document.querySelector('.fin-card.receber .label');
+	  //if (finReceberLabel) finReceberLabel.textContent = 'Total recebido';
+    //if (finReceberLabel) finReceberLabel.textContent = 'Recebido em ' + NOMES_ABAS_MES[mesAtual];
+	  const finReceberLabel = document.querySelector('#tab-financeiro .fin-card.receber .label');
+if (finReceberLabel) finReceberLabel.textContent = 'Total recebido';
 
     const finList = document.getElementById('finList');
     if (clientesSis.length === 0) {
@@ -1202,8 +1204,10 @@ function renderFinanceiro() {
     s => (s.atividade || 'agrimensura') === (atividadeAtual || 'agrimensura')
   );
 
-	const finReceberLabel = document.querySelector('.fin-card.receber .label');
-  if (finReceberLabel) finReceberLabel.textContent = 'Total ainda a receber';
+	//const finReceberLabel = document.querySelector('.fin-card.receber .label');
+  //if (finReceberLabel) finReceberLabel.textContent = 'Total ainda a receber';
+	const finReceberLabel = document.querySelector('#tab-financeiro .fin-card.receber .label');
+if (finReceberLabel) finReceberLabel.textContent = 'Total ainda a receber';
 
   const faturadoAno = doSetor
     .filter(s => s.data && new Date(s.data + 'T00:00:00').getFullYear() === year)
@@ -2513,6 +2517,9 @@ function renderFinanceiroGeral() {
 function totalPago(s) {
   return (s.pagamentos || []).reduce((acc, p) => acc + Number(p.valor || 0), 0);
 }
+
+	const finGeralReceberLabel = document.querySelector('#tela-financeiro-geral .fin-card.receber .label');
+if (finGeralReceberLabel) finGeralReceberLabel.textContent = 'Agrimensura — Total a Receber';
 	
   const year = new Date().getFullYear();
   document.getElementById('finGeralYear').textContent = year;
