@@ -477,26 +477,20 @@ html, body { height: 100%; }
 
   <div class="fin-grid">
     <div class="fin-card faturado">
-      <div class="label">Total Faturado em <span id="finGeralYear"></span></div>
+      <div class="label">Total Faturado em <span id="finGeralYear"></span> (Agrimensura + Analista)</div>
       <div class="value" id="finGeralFaturado">R$ 0,00</div>
     </div>
     <div class="fin-card receber">
-      <div class="label">Total Geral a Receber</div>
+      <div class="label">Agrimensura — Total a Receber</div>
       <div class="value" id="finGeralReceber">R$ 0,00</div>
     </div>
   </div>
-
-  <div class="fin-grid">
+  <div class="fin-grid" style="grid-template-columns: 1fr;">
     <div class="fin-card">
-      <div class="label">Agrimensura — A Receber</div>
-      <div class="value" id="finGeralAgri" style="color:#7FB88F; font-size:22px;">R$ 0,00</div>
-    </div>
-    <div class="fin-card">
-      <div class="label">Analista de Sistemas — Recebido</div>
+      <div class="label">Analista de Sistemas — Total Recebido</div>
       <div class="value" id="finGeralSis" style="color:#1E88E5; font-size:22px;">R$ 0,00</div>
     </div>
   </div>
-
   <div class="fin-list-title">Todos os clientes com saldo em aberto</div>
   <div id="finGeralList"></div>
 </div>
@@ -1177,6 +1171,7 @@ function renderFinanceiro() {
 
 	  // Dentro de if (atividadeAtual === 'analista') em renderFinanceiro():
     const finReceberLabel = document.querySelector('.fin-card.receber .label');
+	  if (finReceberLabel) finReceberLabel.textContent = 'Total recebido';
     if (finReceberLabel) finReceberLabel.textContent = 'Recebido em ' + NOMES_ABAS_MES[mesAtual];
 
     const finList = document.getElementById('finList');
@@ -2536,7 +2531,7 @@ function totalPago(s) {
 
   document.getElementById('finGeralFaturado').textContent = fmt(faturadoAno);
   document.getElementById('finGeralReceber').textContent = fmt(receberAgri); // só Agrimensura tem "a receber"
-  document.getElementById('finGeralAgri').textContent = fmt(receberAgri);
+  // document.getElementById('finGeralAgri').textContent = fmt(receberAgri);
   document.getElementById('finGeralSis').textContent = fmt(recebidoSis);
 
   const pendentes = servicos
